@@ -1,9 +1,9 @@
 locals {
   location_map = {
     #"Canada Central"   = "canada-central"
-    "Central India" = "central-india"
-    "Central US"    = "central-us"
-    #"East US"          = "east-us"
+    "Central India"    = "central-india"
+    "Central US"       = "central-us"
+    "East US"          = "east-us"
     "East US 2"        = "east-us-2"
     "North Central US" = "north-central-us"
     #"North Europe"     = "north-europe"
