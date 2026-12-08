@@ -43,9 +43,11 @@ resource "azurerm_storage_management_policy" "inspector_reference_data" {
 
   dynamic "rule" {
     for_each = {
-      "worker-pools"         = 30
-      "spot-prices/daily"    = 30
+      "worker-pools"         = 28
+      "task-durations"       = 28
+      "spot-prices/daily"    = 28
       "spot-prices/averages" = 548
+      "disk-prices"          = 28
     }
 
     content {
