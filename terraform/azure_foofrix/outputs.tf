@@ -65,3 +65,17 @@ output "image_build_identity_id" {
 output "image_build_identity_client_id" {
   value = azurerm_user_assigned_identity.image_build.client_id
 }
+
+output "worker_launcher" {
+  value = {
+    tenant_id          = local.tenant_id
+    subscription_id    = azurerm_subscription.foofrix.subscription_id
+    client_id          = "00be912d-22ec-41d9-99a9-d396b7bfed0d"
+    resource_group     = azurerm_resource_group.workers.name
+    location           = azurerm_resource_group.workers.location
+    subnet_id          = azurerm_subnet.workers.id
+    nsg_id             = azurerm_network_security_group.workers.id
+    worker_identity_id = azurerm_user_assigned_identity.worker.id
+    egress_ip          = azurerm_public_ip.egress.ip_address
+  }
+}

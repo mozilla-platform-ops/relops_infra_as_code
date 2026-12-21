@@ -65,3 +65,32 @@ run "build_and_team_access" {
     error_message = "Platform Performance needs subscription, artifact, and secret access."
   }
 }
+
+override_resource {
+  target          = azurerm_subnet.workers
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix/providers/Microsoft.Network/virtualNetworks/vnet-foofrix-workers/subnets/workers" }
+}
+
+override_resource {
+  target          = azurerm_network_security_group.workers
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix/providers/Microsoft.Network/networkSecurityGroups/nsg-foofrix-workers" }
+}
+
+run "worker_network" {
+  command = plan
+
+  assert {
+    condition = (
+      azurerm_resource_group.workers.name == "rg-foofrix-workers" &&
+      azurerm_virtual_network.workers.name == "vnet-foofrix-workers" &&
+      azurerm_subnet.workers.name == "workers" &&
+      azurerm_network_security_group.workers.name == "nsg-foofrix-workers" &&
+      !azurerm_subnet.workers.default_outbound_access_enabled &&
+      azurerm_subnet_nat_gateway_association.workers.subnet_id == azurerm_subnet.workers.id &&
+      azurerm_subnet_network_security_group_association.workers.network_security_group_id == azurerm_network_security_group.workers.id
+    )
+    error_message = "Keep the isolated worker network consistent with the azure_ad launcher grants."
+  }
+}

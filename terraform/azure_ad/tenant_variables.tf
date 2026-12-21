@@ -19,6 +19,11 @@ variable "infra_sec_subscription_id" {
   type        = string
 }
 
+variable "foofrix_subscription_id" {
+  type        = string
+  description = "Performance Engineering Azure DevTest subscription ID."
+}
+
 variable "firefox_nonci_subscription_id" {
   description = "Firefox Non-CI DevTest Subscription ID"
   type        = string
