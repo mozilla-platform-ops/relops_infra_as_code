@@ -65,3 +65,27 @@ run "build_and_team_access" {
     error_message = "Platform Performance needs subscription, artifact, and secret access."
   }
 }
+
+override_resource {
+  target          = azurerm_subscription.foofrix
+  override_during = plan
+  values          = { subscription_id = "00000000-0000-0000-0000-000000000001" }
+}
+
+run "launcher_access" {
+  command = plan
+
+  assert {
+    condition = (
+      azurerm_role_assignment.launcher.scope == "/subscriptions/00000000-0000-0000-0000-000000000001" &&
+      data.azuread_service_principal.foofrix_launcher.client_id == "00be912d-22ec-41d9-99a9-d396b7bfed0d" &&
+      toset(one(azurerm_role_definition.launcher.permissions).actions) == toset([
+        "Microsoft.Compute/virtualMachines/read",
+        "Microsoft.Compute/virtualMachines/instanceView/read",
+        "Microsoft.Compute/virtualMachines/start/action",
+        "Microsoft.Compute/virtualMachines/deallocate/action",
+      ])
+    )
+    error_message = "Limit the launcher to reading, starting and deallocating VMs in FooFrix."
+  }
+}

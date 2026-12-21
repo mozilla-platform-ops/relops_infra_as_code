@@ -24,6 +24,7 @@ service principal are managed in `../azure_ad/foofrix.tf`.
 
 | Identity | Access |
 | --- | --- |
+| FooFrix Worker Launcher | Read VM configuration and status, start and deallocate all VMs in the Performance Engineering subscription |
 | Existing Relops group | Subscription Owner; Key Vault Administrator; blob read/write |
 | `sp-foofrix-azure-devtest` | Subscription Contributor; Key Vault Secrets Officer; blob read/write |
 | `id-foofrix-worker` | Read vault secrets; blob read/write |
@@ -31,9 +32,17 @@ service principal are managed in `../azure_ad/foofrix.tf`.
 | `sp-foofrix-image-build` | Contributor on the build resource group and galleries; blob read; attach the build identity |
 | `id-foofrix-image-build` | Blob read during image creation |
 
-The GCP launcher uses a tenant ID, client ID, and client secret to
-access Azure. The client secret is managed outside Terraform and stored in
-1Password. VMs can use `id-foofrix-worker` to read secrets from Key Vault.
+The existing FooFrix Worker Launcher application trusts the GCP launcher
+through Google federation. The power role applies to every credential on that
+application. It grants no VM creation, deletion or guest command privileges.
+
+For certificate login, set `foofrix_launcher_certificate` in the `azure_ad`
+workspace to a single public PEM certificate. Keep the private key on the
+launcher outside Terraform. The default leaves Google federation in place
+without adding a certificate. Clearing the variable removes the managed
+certificate on the next apply.
+
+VMs can use `id-foofrix-worker` to read secrets from Key Vault.
 Access to the GCS queue and results bucket requires separate Google credentials.
 Blob access uses these identities through the Storage Blob Data Contributor
 role on the `artifacts` container. The provisioning service can manage gallery
