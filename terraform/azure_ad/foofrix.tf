@@ -48,14 +48,17 @@ resource "azuread_application_federated_identity_credential" "foofrix_image_buil
   subject        = "repo:mozilla-platform-ops/worker-images:environment:foofrix-image-build"
 }
 
-# Denis owns the existing application and its Google federated credential.
-resource "azuread_application_certificate" "foofrix_launcher" {
-  application_id = "/applications/ca34e165-1123-4974-a35a-56b97d2044a0"
-  type           = "AsymmetricX509Cert"
-  encoding       = "pem"
-  value          = file("${path.module}/foofrix-launcher.crt")
+# RELOPS-2743. Adopt the existing Google trust without managing the parent application.
+import {
+  to = azuread_application_federated_identity_credential.foofrix_launcher
+  id = "ca34e165-1123-4974-a35a-56b97d2044a0/federatedIdentityCredential/85f468a7-0782-412c-9602-4c5ad4c8fa44"
+}
 
-  lifecycle {
-    create_before_destroy = true
-  }
+resource "azuread_application_federated_identity_credential" "foofrix_launcher" {
+  application_id = "/applications/ca34e165-1123-4974-a35a-56b97d2044a0"
+  display_name   = "gcp-worker-launcher"
+  description    = "FooFrix GCP worker launcher VM"
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://accounts.google.com"
+  subject        = "105238823298671277972"
 }

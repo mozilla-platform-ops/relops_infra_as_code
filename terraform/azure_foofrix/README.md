@@ -53,15 +53,13 @@ and incur charges even when no VMs are running. Leave the existing Speedometer
 network and RDP rules unchanged. On `foofrix-win-t4-1` and `foofrix-win-t4-2`
 the launcher can only read VM configuration and status, start and deallocate.
 
-Both Google federation and the certificate grant the same launcher access.
+The `azure_ad` module imports the existing `gcp-worker-launcher` Google
+federated credential. The launcher application and service principal remain
+externally managed. Verify the first plan shows an import without a change
+or replacement of the credential. The launcher needs no client certificate.
+
 Anyone able to run code on a new worker can use its attached
 `id-foofrix-worker` identity, including its Key Vault and artifact permissions.
-Treat launcher credentials accordingly.
-
-The `azure_ad` module registers the public X.509 certificate from
-`foofrix-launcher.crt`. Keep the matching private key outside Terraform and
-the repository. Rotate the certificate before expiry. Google federation
-remains independent of certificate rotation.
 
 VMs can use `id-foofrix-worker` to read secrets from Key Vault.
 Access to the GCS queue and results bucket requires separate Google credentials.
