@@ -70,7 +70,7 @@ output "worker_launcher" {
   value = {
     tenant_id          = local.tenant_id
     subscription_id    = azurerm_subscription.foofrix.subscription_id
-    client_id          = data.azuread_service_principal.foofrix_launcher.client_id
+    client_id          = "00be912d-22ec-41d9-99a9-d396b7bfed0d"
     resource_group     = azurerm_resource_group.workers.name
     location           = azurerm_resource_group.workers.location
     subnet_id          = azurerm_subnet.workers.id

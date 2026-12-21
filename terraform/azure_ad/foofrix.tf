@@ -1,4 +1,4 @@
-# FooFrix identities. Subscription roles are in azure_foofrix. RELOPS-2548.
+# FooFrix identities. Launcher roles are in rbac_foofrix.tf. RELOPS-2548.
 # Create the client secret outside Terraform and store it in 1Password.
 resource "azuread_application" "foofrix" {
   display_name = "sp-foofrix-azure-devtest"

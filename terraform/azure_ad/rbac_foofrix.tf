@@ -4,7 +4,9 @@ data "azuread_service_principal" "foofrix_launcher" {
 }
 
 locals {
-  launcher_subscription = "/subscriptions/${azurerm_subscription.foofrix.subscription_id}"
+  # RELOPS-2743. Apply azure_foofrix first to create these scopes.
+  launcher_subscription = "/subscriptions/${var.foofrix_subscription_id}"
+  foofrix_rg            = "${local.launcher_subscription}/resourceGroups/rg-foofrix"
   launcher_power_actions = [
     "Microsoft.Compute/virtualMachines/read",
     "Microsoft.Compute/virtualMachines/instanceView/read",
@@ -76,11 +78,11 @@ resource "azurerm_role_definition" "launcher" {
 resource "azurerm_role_assignment" "launcher" {
   for_each = {
     capacity  = { role = "capacity", scope = local.launcher_subscription }
-    provision = { role = "provision", scope = azurerm_resource_group.workers.id }
-    subnet    = { role = "join", scope = azurerm_subnet.workers.id }
-    nsg       = { role = "join", scope = azurerm_network_security_group.workers.id }
-    t4_1      = { role = "power", scope = "${azurerm_resource_group.foofrix.id}/providers/Microsoft.Compute/virtualMachines/foofrix-win-t4-1" }
-    t4_2      = { role = "power", scope = "${azurerm_resource_group.foofrix.id}/providers/Microsoft.Compute/virtualMachines/foofrix-win-t4-2" }
+    provision = { role = "provision", scope = "${local.foofrix_rg}-workers" }
+    subnet    = { role = "join", scope = "${local.foofrix_rg}/providers/Microsoft.Network/virtualNetworks/vnet-foofrix-workers/subnets/workers" }
+    nsg       = { role = "join", scope = "${local.foofrix_rg}/providers/Microsoft.Network/networkSecurityGroups/nsg-foofrix-workers" }
+    t4_1      = { role = "power", scope = "${local.foofrix_rg}/providers/Microsoft.Compute/virtualMachines/foofrix-win-t4-1" }
+    t4_2      = { role = "power", scope = "${local.foofrix_rg}/providers/Microsoft.Compute/virtualMachines/foofrix-win-t4-2" }
   }
 
   scope              = each.value.scope
@@ -91,8 +93,8 @@ resource "azurerm_role_assignment" "launcher" {
 
 resource "azurerm_role_assignment" "launcher_gallery" {
   for_each = {
-    windows_24h2 = azurerm_shared_image_gallery.foofrix.id
-    windows_25h2 = azurerm_shared_image_gallery.windows_25h2.id
+    windows_24h2 = "${local.foofrix_rg}/providers/Microsoft.Compute/galleries/foofrix"
+    windows_25h2 = "${local.foofrix_rg}/providers/Microsoft.Compute/galleries/win11_64_25h2"
   }
   scope                = each.value
   role_definition_name = "Reader"
@@ -101,7 +103,7 @@ resource "azurerm_role_assignment" "launcher_gallery" {
 }
 
 resource "azurerm_role_assignment" "launcher_identity" {
-  scope                = azurerm_user_assigned_identity.worker.id
+  scope                = "${local.foofrix_rg}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-foofrix-worker"
   role_definition_name = "Managed Identity Operator"
   principal_id         = data.azuread_service_principal.foofrix_launcher.object_id
   principal_type       = "ServicePrincipal"

@@ -34,6 +34,10 @@ The older `sp-foofrix-azure-devtest` has broader subscription access.
 
 ## Launching disposable workers
 
+Apply `azure_foofrix` first, then `azure_ad`. Launcher roles and grants in
+`../azure_ad/rbac_foofrix.tf` reference the new resource group, subnet and NSG
+by Azure resource ID. Keep those IDs in sync when renaming resources.
+
 Use `terraform output -json worker_launcher` for the client, subscription,
 worker group, region, network and managed identity IDs. Choose an exact image
 version replicated to West US 3. The launcher can read both Windows galleries.
