@@ -19,12 +19,12 @@ dedicated `win11_64_25h2` gallery and image definition. They use the existing FX
 Windows, x64, Hyper-V V2, generalized, and the matching 24H2 or 25H2 AVD SKU.
 The worker-images workflow publishes image versions. A private `artifacts`
 Blob Storage container holds Azure build and image files in Standard LRS storage.
-The GCP launcher manages the VMs through `sp-foofrix-azure-devtest`. The application and
-service principal are managed in `../azure_ad/foofrix.tf`.
+Use the FooFrix Worker Launcher application for GCP worker operations.
+The older `sp-foofrix-azure-devtest` has broader subscription access.
 
 | Identity | Access |
 | --- | --- |
-| FooFrix Worker Launcher | Read VM configuration and status, start and deallocate all VMs in the Performance Engineering subscription |
+| FooFrix Worker Launcher | Provision disposable workers, control power on the two existing T4s and read regional compute capacity |
 | Existing Relops group | Subscription Owner; Key Vault Administrator; blob read/write |
 | `sp-foofrix-azure-devtest` | Subscription Contributor; Key Vault Secrets Officer; blob read/write |
 | `id-foofrix-worker` | Read vault secrets; blob read/write |
@@ -32,9 +32,27 @@ service principal are managed in `../azure_ad/foofrix.tf`.
 | `sp-foofrix-image-build` | Contributor on the build resource group and galleries; blob read; attach the build identity |
 | `id-foofrix-image-build` | Blob read during image creation |
 
-The existing FooFrix Worker Launcher application trusts the GCP launcher
-through Google federation. The power role applies to every credential on that
-application. It grants no VM creation, deletion or guest command privileges.
+## Launching disposable workers
+
+Use `terraform output -json worker_launcher` for the client, subscription,
+worker group, region, network and managed identity IDs. Choose an exact image
+version replicated to West US 3. The launcher can read both Windows galleries.
+
+Create VMs, managed disks and private NICs in `rg-foofrix-workers`. Bootstrap
+using VM Run Command and extensions. Delete individual worker resources on
+cleanup. The launcher cannot create or delete resource groups. The older
+per-VM group workflow needs to change before it can use these permissions.
+
+Terraform owns the dedicated network in `rg-foofrix`. The subnet NSG denies
+inbound connections. The NAT gateway and its static IP provide outbound access
+and incur charges even when no VMs are running. Leave the existing Speedometer
+network and RDP rules unchanged. On `foofrix-win-t4-1` and `foofrix-win-t4-2`
+the launcher can only read VM configuration and status, start and deallocate.
+
+Both Google federation and the certificate grant the same launcher access.
+Anyone able to run code on a new worker can use its attached
+`id-foofrix-worker` identity, including its Key Vault and artifact permissions.
+Treat launcher credentials accordingly.
 
 The `azure_ad` module registers the public X.509 certificate from
 `foofrix-launcher.crt`. Keep the matching private key outside Terraform and

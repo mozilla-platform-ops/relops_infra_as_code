@@ -3,22 +3,106 @@ data "azuread_service_principal" "foofrix_launcher" {
   client_id = "00be912d-22ec-41d9-99a9-d396b7bfed0d"
 }
 
+locals {
+  launcher_subscription = "/subscriptions/${azurerm_subscription.foofrix.subscription_id}"
+  launcher_power_actions = [
+    "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Compute/virtualMachines/instanceView/read",
+    "Microsoft.Compute/virtualMachines/start/action",
+    "Microsoft.Compute/virtualMachines/deallocate/action",
+  ]
+  launcher_roles = {
+    power = {
+      name    = "FooFrix Worker Power Operator"
+      actions = local.launcher_power_actions
+    }
+    capacity = {
+      name = "FooFrix Compute Capacity Reader"
+      actions = [
+        "Microsoft.Compute/locations/usages/read",
+        "Microsoft.Compute/skus/read",
+        "Microsoft.Compute/locations/operations/read",
+      ]
+    }
+    join = {
+      name = "FooFrix Worker Network Join"
+      actions = [
+        "Microsoft.Network/virtualNetworks/subnets/read",
+        "Microsoft.Network/virtualNetworks/subnets/join/action",
+        "Microsoft.Network/networkSecurityGroups/read",
+        "Microsoft.Network/networkSecurityGroups/join/action",
+      ]
+    }
+    provision = {
+      name = "FooFrix Worker Provisioner"
+      actions = concat(local.launcher_power_actions, [
+        "Microsoft.Resources/subscriptions/resourceGroups/read",
+        "Microsoft.Resources/deployments/read",
+        "Microsoft.Resources/deployments/write",
+        "Microsoft.Resources/deployments/validate/action",
+        "Microsoft.Resources/deployments/operations/read",
+        "Microsoft.Resources/deployments/operationStatuses/read",
+        "Microsoft.Compute/virtualMachines/write",
+        "Microsoft.Compute/virtualMachines/delete",
+        "Microsoft.Compute/virtualMachines/runCommand/action",
+        "Microsoft.Compute/virtualMachines/runCommands/read",
+        "Microsoft.Compute/virtualMachines/runCommands/write",
+        "Microsoft.Compute/virtualMachines/runCommands/delete",
+        "Microsoft.Compute/virtualMachines/extensions/read",
+        "Microsoft.Compute/virtualMachines/extensions/write",
+        "Microsoft.Compute/virtualMachines/extensions/delete",
+        "Microsoft.Compute/disks/read",
+        "Microsoft.Compute/disks/write",
+        "Microsoft.Compute/disks/delete",
+        "Microsoft.Network/networkInterfaces/read",
+        "Microsoft.Network/networkInterfaces/write",
+        "Microsoft.Network/networkInterfaces/delete",
+        "Microsoft.Network/networkInterfaces/join/action",
+      ])
+    }
+  }
+}
+
 resource "azurerm_role_definition" "launcher" {
-  name  = "FooFrix Worker Power Operator"
-  scope = "/subscriptions/${azurerm_subscription.foofrix.subscription_id}"
+  for_each = local.launcher_roles
+  name     = each.value.name
+  scope    = local.launcher_subscription
 
   permissions {
-    actions = [
-      "Microsoft.Compute/virtualMachines/read",
-      "Microsoft.Compute/virtualMachines/instanceView/read",
-      "Microsoft.Compute/virtualMachines/start/action",
-      "Microsoft.Compute/virtualMachines/deallocate/action",
-    ]
+    actions = each.value.actions
   }
 }
 
 resource "azurerm_role_assignment" "launcher" {
-  scope              = azurerm_role_definition.launcher.scope
-  role_definition_id = azurerm_role_definition.launcher.role_definition_resource_id
+  for_each = {
+    capacity  = { role = "capacity", scope = local.launcher_subscription }
+    provision = { role = "provision", scope = azurerm_resource_group.workers.id }
+    subnet    = { role = "join", scope = azurerm_subnet.workers.id }
+    nsg       = { role = "join", scope = azurerm_network_security_group.workers.id }
+    t4_1      = { role = "power", scope = "${azurerm_resource_group.foofrix.id}/providers/Microsoft.Compute/virtualMachines/foofrix-win-t4-1" }
+    t4_2      = { role = "power", scope = "${azurerm_resource_group.foofrix.id}/providers/Microsoft.Compute/virtualMachines/foofrix-win-t4-2" }
+  }
+
+  scope              = each.value.scope
+  role_definition_id = azurerm_role_definition.launcher[each.value.role].role_definition_resource_id
   principal_id       = data.azuread_service_principal.foofrix_launcher.object_id
+  principal_type     = "ServicePrincipal"
+}
+
+resource "azurerm_role_assignment" "launcher_gallery" {
+  for_each = {
+    windows_24h2 = azurerm_shared_image_gallery.foofrix.id
+    windows_25h2 = azurerm_shared_image_gallery.windows_25h2.id
+  }
+  scope                = each.value
+  role_definition_name = "Reader"
+  principal_id         = data.azuread_service_principal.foofrix_launcher.object_id
+  principal_type       = "ServicePrincipal"
+}
+
+resource "azurerm_role_assignment" "launcher_identity" {
+  scope                = azurerm_user_assigned_identity.worker.id
+  role_definition_name = "Managed Identity Operator"
+  principal_id         = data.azuread_service_principal.foofrix_launcher.object_id
+  principal_type       = "ServicePrincipal"
 }

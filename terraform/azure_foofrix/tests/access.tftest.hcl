@@ -72,20 +72,68 @@ override_resource {
   values          = { subscription_id = "00000000-0000-0000-0000-000000000001" }
 }
 
+override_resource {
+  target          = azurerm_resource_group.foofrix
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix" }
+}
+
+override_resource {
+  target          = azurerm_resource_group.workers
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix-workers" }
+}
+
+override_resource {
+  target          = azurerm_user_assigned_identity.worker
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-foofrix-worker" }
+}
+
+override_resource {
+  target          = azurerm_subnet.workers
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix/providers/Microsoft.Network/virtualNetworks/vnet-foofrix-workers/subnets/workers" }
+}
+
+override_resource {
+  target          = azurerm_network_security_group.workers
+  override_during = plan
+  values          = { id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-foofrix/providers/Microsoft.Network/networkSecurityGroups/nsg-foofrix-workers" }
+}
+
 run "launcher_access" {
   command = plan
 
   assert {
     condition = (
-      azurerm_role_assignment.launcher.scope == "/subscriptions/00000000-0000-0000-0000-000000000001" &&
       data.azuread_service_principal.foofrix_launcher.client_id == "00be912d-22ec-41d9-99a9-d396b7bfed0d" &&
-      toset(one(azurerm_role_definition.launcher.permissions).actions) == toset([
+      azurerm_role_assignment.launcher["provision"].scope == azurerm_resource_group.workers.id &&
+      azurerm_role_assignment.launcher["capacity"].scope == "/subscriptions/00000000-0000-0000-0000-000000000001" &&
+      alltrue([for action in local.launcher_roles.capacity.actions : endswith(action, "/read")]) &&
+      length(azurerm_role_assignment.launcher) == 6 &&
+      alltrue([for n in [1, 2] : endswith(azurerm_role_assignment.launcher["t4_${n}"].scope, "/virtualMachines/foofrix-win-t4-${n}")]) &&
+      toset(one(azurerm_role_definition.launcher["power"].permissions).actions) == toset([
         "Microsoft.Compute/virtualMachines/read",
         "Microsoft.Compute/virtualMachines/instanceView/read",
         "Microsoft.Compute/virtualMachines/start/action",
         "Microsoft.Compute/virtualMachines/deallocate/action",
       ])
     )
-    error_message = "Limit the launcher to reading, starting and deallocating VMs in FooFrix."
+    error_message = "Provision only in the worker group and limit shared VM access to power operations."
+  }
+
+  assert {
+    condition = (
+      azurerm_role_assignment.launcher["subnet"].scope == azurerm_subnet.workers.id &&
+      azurerm_role_assignment.launcher["nsg"].scope == azurerm_network_security_group.workers.id &&
+      azurerm_role_assignment.launcher_identity.scope == azurerm_user_assigned_identity.worker.id &&
+      azurerm_role_assignment.launcher_identity.role_definition_name == "Managed Identity Operator" &&
+      alltrue([for grant in azurerm_role_assignment.launcher_gallery : grant.role_definition_name == "Reader"]) &&
+      !azurerm_subnet.workers.default_outbound_access_enabled &&
+      azurerm_subnet_nat_gateway_association.workers.subnet_id == azurerm_subnet.workers.id &&
+      azurerm_subnet_network_security_group_association.workers.network_security_group_id == azurerm_network_security_group.workers.id
+    )
+    error_message = "Use the worker identity, read-only galleries and isolated worker network."
   }
 }
