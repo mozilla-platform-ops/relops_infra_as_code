@@ -49,21 +49,13 @@ resource "azuread_application_federated_identity_credential" "foofrix_image_buil
 }
 
 # Denis owns the existing application and its Google federated credential.
-variable "foofrix_launcher_certificate" {
-  description = "Optional public X.509 PEM for FooFrix Worker Launcher. Never supply a private key."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = var.foofrix_launcher_certificate == null || can(regex("^-----BEGIN CERTIFICATE-----[a-zA-Z0-9+/=\\r\\n]+-----END CERTIFICATE-----$", trimspace(var.foofrix_launcher_certificate)))
-    error_message = "Provide a single public PEM certificate."
-  }
-}
-
 resource "azuread_application_certificate" "foofrix_launcher" {
-  count          = var.foofrix_launcher_certificate == null ? 0 : 1
   application_id = "/applications/ca34e165-1123-4974-a35a-56b97d2044a0"
   type           = "AsymmetricX509Cert"
   encoding       = "pem"
-  value          = var.foofrix_launcher_certificate
+  value          = file("${path.module}/foofrix-launcher.crt")
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }

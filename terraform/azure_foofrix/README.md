@@ -36,11 +36,10 @@ The existing FooFrix Worker Launcher application trusts the GCP launcher
 through Google federation. The power role applies to every credential on that
 application. It grants no VM creation, deletion or guest command privileges.
 
-For certificate login, set `foofrix_launcher_certificate` in the `azure_ad`
-workspace to a single public PEM certificate. Keep the private key on the
-launcher outside Terraform. The default leaves Google federation in place
-without adding a certificate. Clearing the variable removes the managed
-certificate on the next apply.
+The `azure_ad` module registers the public X.509 certificate from
+`foofrix-launcher.crt`. Keep the matching private key outside Terraform and
+the repository. Rotate the certificate before expiry. Google federation
+remains independent of certificate rotation.
 
 VMs can use `id-foofrix-worker` to read secrets from Key Vault.
 Access to the GCS queue and results bucket requires separate Google credentials.
